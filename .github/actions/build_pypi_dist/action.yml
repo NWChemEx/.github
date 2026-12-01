@@ -180,8 +180,11 @@ runs:
     # a host with no MPI -- and the sdist step fails before the wheel build
     # starts ("Package 'mpi-cxx' ... not found" from ParallelZone).
     #
-    # So install build-system.requires minus the nwchemex-* packages and
-    # build without isolation. Isolation does not change an sdist's contents.
+    # So install build-system.requires minus the compiled ecosystem packages
+    # and build without isolation. Isolation does not change an sdist's
+    # contents. The ecosystem packages are the nwchemex-* ones plus
+    # qcuncertainty-sigma (TensorWrapper's Sigma dependency, published from the
+    # QCUncertainty organization), which needs Boost to build from source.
     # tomllib is in the standard library from Python 3.11 on.
     - name: Build Source Distribution
       if: inputs.build_sdist == 'true'
@@ -193,7 +196,9 @@ runs:
         with open("pyproject.toml", "rb") as f:
             requires = tomllib.load(f)["build-system"]["requires"]
         for req in requires:
-            if not re.match(r"nwchemex[-_.]", req, re.IGNORECASE):
+            if not re.match(
+                r"(nwchemex|qcuncertainty)[-_.]", req, re.IGNORECASE
+            ):
                 print(req)
         EOF
         cat sdist_requirements.txt
