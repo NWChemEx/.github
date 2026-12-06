@@ -35,6 +35,11 @@ on:
         type: string
         required: false
         default: ""
+      python_version:
+        description: "Python version to set up (passed to actions/setup-python)."
+        type: string
+        required: false
+        default: "3.12"
 
 jobs:
   platform_matrix:
@@ -55,7 +60,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.x"
+          python-version: ${{ inputs.python_version }}
       - name: Pip Build
         uses: NWChemEx/.github/.github/actions/pip_build@master
         with:
