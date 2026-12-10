@@ -1,0 +1,78 @@
+# Copyright 2026 NWChemEx-Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+name: Rerun Unacquired Jobs
+# Re-runs a failed workflow run when its only failures are jobs GitHub never
+# assigned a runner to. GitHub's hosted macOS arm64 pool is short of
+# capacity, so a nightly macOS job is sometimes cancelled without running a
+# step, which turns the whole nightly red although nothing is broken. A run
+# with a real failure is left alone (see the rerun_unacquired_jobs action).
+#
+# Meant to be called from a workflow_run trigger on the workflow to retry,
+# with the caller job granting the permissions listed below, e.g.:
+#
+#   on:
+#     workflow_run:
+#       workflows: ["Nightly Workflow"]
+#       types: [completed]
+#   jobs:
+#     rerun_unacquired_jobs:
+#       if: github.event.workflow_run.conclusion == 'failure'
+#       permissions:
+#         actions: write
+#         checks: read
+#       uses: NWChemEx/.github/.github/workflows/rerun_unacquired_jobs.yaml@master
+#       with:
+#         run_id: ${{ github.event.workflow_run.id }}
+
+on:
+  workflow_call:
+    inputs:
+      run_id:
+        description: "ID of the workflow run to inspect and, if needed, re-run."
+        type: string
+        required: true
+      max_attempts:
+        description: "Total attempts allowed for the run, counting the original."
+        type: string
+        required: false
+        default: "3"
+      retry_delay_minutes:
+        description: "Minutes to wait before each re-run."
+        type: string
+        required: false
+        default: "10"
+
+jobs:
+  rerun_unacquired_jobs:
+    runs-on: ubuntu-latest
+    # Covers max_attempts - 1 delays plus re-runs of the slowest nightly
+    # (about 90 minutes of macOS time for Integrals) with room to spare.
+    timeout-minutes: 300
+    permissions:
+      actions: write
+      checks: read
+    # One retrier per run: if a re-run's completion triggers this workflow
+    # again, the new copy waits for the old one and then finds nothing to do.
+    concurrency:
+      group: rerun-unacquired-${{ github.repository }}-${{ inputs.run_id }}
+      cancel-in-progress: false
+    steps:
+      - name: Rerun Unacquired Jobs
+        uses: NWChemEx/.github/.github/actions/rerun_unacquired_jobs@master
+        with:
+          run_id: ${{ inputs.run_id }}
+          max_attempts: ${{ inputs.max_attempts }}
+          retry_delay_minutes: ${{ inputs.retry_delay_minutes }}
